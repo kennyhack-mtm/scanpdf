@@ -1,0 +1,60 @@
+name: Compilar ScanPDF APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Preparar proyecto y compilar APK
+        run: |
+          if [ -f "public/ScanPDF-AndroidStudio.zip" ]; then
+            rm -rf android-build
+            unzip -q public/ScanPDF-AndroidStudio.zip -d android-build
+            PROJ_DIR="android-build/ScanPDF-AndroidStudio"
+          elif [ -f "ScanPDF-AndroidStudio/build.gradle.kts" ]; then
+            PROJ_DIR="ScanPDF-AndroidStudio"
+          else
+            PROJ_DIR="."
+          fi
+          SDK_MGR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MGR" ]; then
+            yes | "$SDK_MGR" --licenses > /dev/null 2>&1 || true
+          fi
+          cd "$PROJ_DIR"
+          gradle assembleDebug --no-daemon --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/ScanPDF-Android.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScanPDF-Android-APK
+          path: ScanPDF-Android.apk
+
+      - name: Publicar APK en Releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest ScanPDF-Android.apk --clobber
+          else
+            gh release create latest ScanPDF-Android.apk --title "ScanPDF Android APK" --notes "APK compilada automáticamente."
+          fi
+
+
