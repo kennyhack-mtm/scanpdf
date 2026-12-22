@@ -1,0 +1,6 @@
+{
+  "name": "DocuScan",
+  "description": "Escáner de documentos móvil inspirado en CamScanner con cámara en vivo, detección automática de bordes, recorte en perspectiva, filtros profesionales, compilación en PDF y subida a Google Drive.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
