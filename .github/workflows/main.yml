@@ -1,0 +1,64 @@
+name: Compilar ScanPDF APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Aceptar licencias Android SDK
+        run: |
+          SDK_MGR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDK_MGR" ]; then
+            yes | "$SDK_MGR" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Compilar APK Debug
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Preparar archivo ScanPDF-Android.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk ScanPDF-Android.apk
+
+      - name: Subir APK como Artifact (pestaña Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScanPDF-Android-APK
+          path: ScanPDF-Android.apk
+          retention-days: 30
+
+      - name: Publicar APK directa en GitHub Releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest ScanPDF-Android.apk --clobber
+          else
+            gh release create latest ScanPDF-Android.apk \
+              --title "ScanPDF Android APK" \
+              --notes "APK compilada automáticamente mediante GitHub Actions."
+          fi
+
+
+
+
